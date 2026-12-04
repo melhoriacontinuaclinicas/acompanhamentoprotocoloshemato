@@ -12,37 +12,58 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
-    body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: #0f172a; }
+    body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: #0f172a; overflow-x: hidden; }
     .glass-header { background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); }
     .dropzone-active { border-color: #f97316 !important; background-color: #fff7ed !important; }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+    .animate-pulse-dot { animation: pulseDot 1.1s ease-in-out infinite; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col selection:bg-orange-500 selection:text-white">
 
+  <!-- ==================== HEADER EXECUTIVO ==================== -->
   <header class="glass-header text-white shadow-lg sticky top-0 z-30 border-b border-blue-900/60">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-      <div class="flex items-start sm:items-center gap-3.5">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+      <div class="flex items-start sm:items-center gap-3.5 min-w-0">
         <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center shadow-md shrink-0 border border-orange-400/30">
           <i class="fa-solid fa-file-waveform text-xl text-white"></i>
         </div>
-        <div>
+        <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
             <span class="px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider bg-orange-500/20 text-orange-300 border border-orange-400/30 rounded-full">Protocolos Ambulatoriais</span>
-            <span class="text-xs text-slate-300 flex items-center gap-1.5">
-              <i class="fa-regular fa-clock text-orange-400"></i>
-              <span id="lastUpdatedText">Carregando dados...</span>
+
+            <!-- Status Pill Supabase -->
+            <button id="syncStatusPill" type="button" onclick="onStatusPillClick()" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-amber-500/20 text-amber-200 border-amber-400/40 transition-all">
+              <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-amber-300 animate-pulse-dot"></span>
+              <span id="syncStatusText">Sincronizando frequência...</span>
+            </button>
+
+            <!-- Countdown 60s -->
+            <span id="countdownPill" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/10 text-slate-200 border border-white/15 tabular-nums">
+              Próx. sync em 60s
             </span>
           </div>
-          <h1 class="text-lg sm:text-2xl font-extrabold tracking-tight text-white mt-0.5">Adesão ao Treinamento: Hematologia e Arritmologia</h1>
+          <h1 class="text-lg sm:text-2xl font-extrabold tracking-tight text-white mt-0.5 truncate">Adesão ao Treinamento: Hematologia e Arritmologia</h1>
+          <p class="text-xs text-slate-300 flex items-center gap-1.5 mt-0.5">
+            <i class="fa-regular fa-clock text-orange-400"></i>
+            <span id="lastUpdatedText">Base Inicial (79 vínculos)</span>
+          </p>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2.5 self-start md:self-center">
-        <button onclick="exportCurrentFilteredView()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition-all shadow-sm">
+      <div class="flex flex-wrap items-center gap-2 self-start xl:self-center shrink-0">
+        <button id="btnRefreshNow" type="button" onclick="syncAllData(true)" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white border border-blue-400/30 transition-all shadow-sm">
+          <i id="refreshIcon" class="fa-solid fa-arrows-rotate text-xs"></i>
+          <span>Atualizar Agora</span>
+        </button>
+        <button type="button" onclick="exportCurrentFilteredView()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition-all shadow-sm">
           <i class="fa-solid fa-file-excel text-emerald-400"></i>
           <span>Exportar Visão</span>
         </button>
-        <button onclick="openAdminModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white shadow-md border border-orange-400/30 transition-all">
+        <button type="button" onclick="openAdminModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white shadow-md border border-orange-400/30 transition-all">
           <i id="lockIconHeader" class="fa-solid fa-lock text-xs"></i>
           <span>Atualizar Planilha</span>
         </button>
@@ -50,25 +71,43 @@
     </div>
   </header>
 
+  <!-- ==================== CONTEÚDO PRINCIPAL ==================== -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Banner de Alerta: Divergências da Frequência -->
+    <div id="unmatchedBanner" onclick="openUnmatchedModal()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openUnmatchedModal();}" class="hidden bg-amber-50 hover:bg-amber-100/80 border border-amber-300 border-l-4 border-l-amber-500 rounded-2xl px-4 py-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer transition-colors">
+      <div class="flex items-start sm:items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-amber-200/80 text-amber-800 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-triangle-exclamation text-sm"></i>
+        </div>
+        <div>
+          <p id="unmatchedBannerTitle" class="text-xs sm:text-sm font-extrabold text-amber-950">0 registro(s) da frequência sem correspondência exata na base — Ver Lista</p>
+          <p class="text-xs text-amber-800 mt-0.5">Clique para visualizar Nome (Forms), Unidade, CRM, Especialidade e Data da Frequência.</p>
+        </div>
+      </div>
+      <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 text-white shadow-sm self-start sm:self-center shrink-0">
+        <span>Ver Lista</span>
+        <i class="fa-solid fa-arrow-right text-[11px]"></i>
+      </span>
+    </div>
 
     <!-- Filtros Rápidos -->
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-xs font-bold uppercase tracking-wider text-slate-400 mr-1"><i class="fa-solid fa-stethoscope mr-1"></i>Especialidade:</span>
-        <button onclick="setQuickSpecialty('ALL')" id="tabSpecALL" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-white shadow-sm">Todas (<span id="pillCountAll">0</span>)</button>
-        <button onclick="setQuickSpecialty('HEMATOLOGIA')" id="tabSpecHEMA" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200"><span class="inline-block w-2 h-2 rounded-full bg-rose-500 mr-1.5"></span>Hematologia (<span id="pillCountHema">0</span>)</button>
-        <button onclick="setQuickSpecialty('ARRITMOLOGIA')" id="tabSpecARRI" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200"><span class="inline-block w-2 h-2 rounded-full bg-indigo-500 mr-1.5"></span>Arritmologia (<span id="pillCountArri">0</span>)</button>
+        <button type="button" onclick="setQuickSpecialty('ALL')" id="tabSpecALL" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-white shadow-sm">Todas (<span id="pillCountAll">0</span>)</button>
+        <button type="button" onclick="setQuickSpecialty('HEMATOLOGIA')" id="tabSpecHEMA" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200"><span class="inline-block w-2 h-2 rounded-full bg-rose-500 mr-1.5"></span>Hematologia (<span id="pillCountHema">0</span>)</button>
+        <button type="button" onclick="setQuickSpecialty('ARRITMOLOGIA')" id="tabSpecARRI" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200"><span class="inline-block w-2 h-2 rounded-full bg-indigo-500 mr-1.5"></span>Arritmologia (<span id="pillCountArri">0</span>)</button>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-xs font-bold uppercase tracking-wider text-slate-400 mr-1"><i class="fa-solid fa-circle-check mr-1"></i>Status Rápido:</span>
-        <button onclick="setQuickStatus('ALL')" id="tabStatusALL" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-900 text-white">Todos</button>
-        <button onclick="setQuickStatus('CONCLUIDO')" id="tabStatusCONC" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100">Concluídos</button>
-        <button onclick="setQuickStatus('PENDENTE')" id="tabStatusPEND" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100">Pendentes</button>
+        <button type="button" onclick="setQuickStatus('ALL')" id="tabStatusALL" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-900 text-white">Todos</button>
+        <button type="button" onclick="setQuickStatus('CONCLUIDO')" id="tabStatusCONC" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100">Concluídos</button>
+        <button type="button" onclick="setQuickStatus('PENDENTE')" id="tabStatusPEND" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100">Pendentes</button>
       </div>
     </div>
 
-    <!-- KPIs -->
+    <!-- 5 KPI Cards -->
     <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
       <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex flex-col justify-between">
         <div class="flex items-center justify-between">
@@ -132,13 +171,13 @@
       </div>
     </section>
 
-    <!-- Filtros -->
+    <!-- Filtros de Segmentação Analítica -->
     <section class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80">
       <div class="flex items-center justify-between mb-3">
         <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2"><i class="fa-solid fa-sliders text-orange-500"></i>Filtros de Segmentação Analítica</h3>
-        <button onclick="resetAllFilters()" class="text-xs font-semibold text-orange-600 hover:text-orange-700 flex items-center gap-1"><i class="fa-solid fa-rotate-left"></i>Limpar Filtros</button>
+        <button type="button" onclick="resetAllFilters()" class="text-xs font-semibold text-orange-600 hover:text-orange-700 flex items-center gap-1"><i class="fa-solid fa-rotate-left"></i>Limpar Filtros</button>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
         <div class="lg:col-span-2">
           <label for="filterSearch" class="block text-[11px] font-semibold text-slate-500 mb-1">Buscar Profissional, Clínica ou Filial</label>
           <div class="relative">
@@ -156,7 +195,11 @@
         </div>
         <div>
           <label for="filterUnidade" class="block text-[11px] font-semibold text-slate-500 mb-1">Unidade Ambulatorial</label>
-          <select id="filterUnidade" onchange="applyFilters()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 font-medium"></select>
+          <select id="filterUnidade" onchange="onUnidadeChange()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 font-medium"></select>
+        </div>
+        <div>
+          <label for="filterDataTreinamento" class="block text-[11px] font-semibold text-slate-500 mb-1"><i class="fa-regular fa-calendar-check text-emerald-600 mr-1"></i>Data do Treinamento</label>
+          <select id="filterDataTreinamento" onchange="applyFilters()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 font-medium"></select>
         </div>
       </div>
     </section>
@@ -187,7 +230,7 @@
       </div>
     </section>
 
-    <!-- Unidades -->
+    <!-- Acompanhamento por Unidade Ambulatorial -->
     <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
         <div>
@@ -203,21 +246,23 @@
       <div id="unidadesProgressContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-80 overflow-y-auto pr-1"></div>
     </section>
 
-    <!-- Tabela -->
+    <!-- Relação Nominal de Profissionais -->
     <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-      <div class="p-5 border-b border-slate-200/80">
+      <div class="p-5 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <h3 class="text-base font-bold text-slate-900 flex items-center gap-2"><i class="fa-solid fa-table-list text-blue-900"></i>Relação Nominal de Profissionais (<span id="tableCountBadge">0</span> registros)</h3>
+        <span id="freqSyncSummaryBadge" class="text-xs font-medium text-slate-500">Cruzamento automático ativo com frequência</span>
       </div>
       <div class="overflow-x-auto max-h-[540px] overflow-y-auto">
         <table class="w-full text-left border-collapse">
           <thead class="bg-slate-50 sticky top-0 z-10 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
             <tr>
-              <th onclick="sortTableBy('UF')" class="py-3.5 px-4 cursor-pointer">UF</th>
-              <th onclick="sortTableBy('Filial')" class="py-3.5 px-4 cursor-pointer">Filial</th>
-              <th onclick="sortTableBy('Unidade')" class="py-3.5 px-4 cursor-pointer">Unidade</th>
-              <th onclick="sortTableBy('Especialidades')" class="py-3.5 px-4 cursor-pointer">Especialidade</th>
-              <th onclick="sortTableBy('Profissional')" class="py-3.5 px-4 cursor-pointer">Profissional</th>
-              <th onclick="sortTableBy('STATUS TREINAMENTO')" class="py-3.5 px-4 text-center cursor-pointer">Status</th>
+              <th onclick="sortTableBy('UF')" class="py-3.5 px-4 cursor-pointer hover:text-slate-900 whitespace-nowrap">UF <i class="fa-solid fa-sort text-[10px] ml-1 text-slate-400"></i></th>
+              <th onclick="sortTableBy('Filial')" class="py-3.5 px-4 cursor-pointer hover:text-slate-900 whitespace-nowrap">Filial <i class="fa-solid fa-sort text-[10px] ml-1 text-slate-400"></i></th>
+              <th onclick="sortTableBy('Unidade')" class="py-3.5 px-4 cursor-pointer hover:text-slate-900 whitespace-nowrap">Unidade <i class="fa-solid fa-sort text-[10px] ml-1 text-slate-400"></i></th>
+              <th onclick="sortTableBy('Especialidades')" class="py-3.5 px-4 cursor-pointer hover:text-slate-900 whitespace-nowrap">Especialidade <i class="fa-solid fa-sort text-[10px] ml-1 text-slate-400"></i></th>
+              <th onclick="sortTableBy('Profissional')" class="py-3.5 px-4 cursor-pointer hover:text-slate-900 whitespace-nowrap">Profissional <i class="fa-solid fa-sort text-[10px] ml-1 text-slate-400"></i></th>
+              <th onclick="sortTableBy('STATUS TREINAMENTO')" class="py-3.5 px-4 text-center cursor-pointer hover:text-slate-900 whitespace-nowrap">Status <i class="fa-solid fa-sort text-[10px] ml-1 text-slate-400"></i></th>
+              <th onclick="sortTableBy('DATA TREINAMENTO')" class="py-3.5 px-4 text-center cursor-pointer hover:text-slate-900 whitespace-nowrap">Data Frequência <i class="fa-solid fa-sort text-[10px] ml-1 text-slate-400"></i></th>
             </tr>
           </thead>
           <tbody id="professionalsTableBody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
@@ -225,14 +270,15 @@
       </div>
       <div id="tableEmptyState" class="hidden py-12 text-center">
         <p class="text-sm font-bold text-slate-700">Nenhum registro encontrado</p>
-        <button onclick="resetAllFilters()" class="mt-3 px-4 py-2 rounded-xl text-xs font-bold bg-orange-500 text-white">Restaurar Todos</button>
+        <button type="button" onclick="resetAllFilters()" class="mt-3 px-4 py-2 rounded-xl text-xs font-bold bg-orange-500 text-white">Restaurar Todos</button>
       </div>
     </section>
   </main>
 
+  <!-- Toast Container -->
   <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
-  <!-- MODAL ADMIN -->
+  <!-- ==================== MODAL ADMIN (ATUALIZAR PLANILHA) ==================== -->
   <div id="adminModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
       <div class="glass-header px-6 py-5 text-white flex items-center justify-between">
@@ -240,7 +286,7 @@
           <h3 class="text-base font-bold text-white">Atualizar Planilha de Acompanhamento</h3>
           <p class="text-xs text-slate-300">Área restrita — atualiza online para todos</p>
         </div>
-        <button onclick="closeAdminModal()" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-200"><i class="fa-solid fa-xmark"></i></button>
+        <button type="button" onclick="closeAdminModal()" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-200"><i class="fa-solid fa-xmark"></i></button>
       </div>
 
       <div id="adminLockView" class="p-6 space-y-4">
@@ -250,8 +296,8 @@
           <p id="passwordErrorMsg" class="text-xs font-semibold text-rose-600 mt-2 hidden">Senha incorreta.</p>
         </div>
         <div class="flex justify-end gap-2">
-          <button onclick="closeAdminModal()" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancelar</button>
-          <button onclick="verifyAdminPassword()" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white">Desbloquear</button>
+          <button type="button" onclick="closeAdminModal()" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancelar</button>
+          <button type="button" onclick="verifyAdminPassword()" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white">Desbloquear</button>
         </div>
       </div>
 
@@ -270,11 +316,102 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL DIVERGÊNCIAS DA FREQUÊNCIA ==================== -->
+  <div id="unmatchedModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-amber-600 px-6 py-4 text-white flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <span>Registros da Frequência sem Correspondência Exata na Base</span>
+          </h3>
+          <p class="text-xs text-amber-100 mt-0.5">Profissionais que responderam à frequência no Forms, mas cujo nome não foi localizado nos 79 vínculos ativos.</p>
+        </div>
+        <button type="button" onclick="closeUnmatchedModal()" class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center text-white shrink-0"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-5 overflow-y-auto flex-1">
+        <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <tr>
+                <th class="py-3 px-4">Nome (Forms)</th>
+                <th class="py-3 px-4">Unidade</th>
+                <th class="py-3 px-4">CRM</th>
+                <th class="py-3 px-4">Especialidade</th>
+                <th class="py-3 px-4">Data da Frequência</th>
+              </tr>
+            </thead>
+            <tbody id="unmatchedTableBody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <span id="unmatchedModalCount" class="text-xs font-bold text-slate-600">0 registros</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="exportUnmatchedToExcel()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white">
+            <i class="fa-solid fa-file-excel text-emerald-400"></i>
+            <span>Exportar Divergências</span>
+          </button>
+          <button type="button" onclick="closeUnmatchedModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-200">Fechar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL DIAGNÓSTICO DE ERRO SUPABASE ==================== -->
+  <div id="errorModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-rose-700 px-6 py-4 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-circle-exclamation"></i>
+            <span>Detalhes da Sincronização Supabase</span>
+          </h3>
+          <p id="errorModalTime" class="text-xs text-rose-100 mt-0.5">—</p>
+        </div>
+        <button type="button" onclick="closeErrorModal()" class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-6 space-y-4">
+        <p class="text-xs text-slate-600">Os 79 vínculos locais continuam disponíveis para consulta. Confira abaixo o detalhe técnico retornado ao consultar o Supabase:</p>
+        <pre id="errorModalContent" class="bg-slate-900 text-slate-100 p-4 rounded-xl text-xs overflow-x-auto whitespace-pre-wrap break-words font-mono"></pre>
+        <div class="text-xs text-slate-600">
+          <span class="font-bold">Endpoint de teste (frequência):</span>
+          <a id="errorModalTestLink" href="#" target="_blank" rel="noopener noreferrer" class="block mt-1 text-blue-700 hover:underline break-all font-mono text-[11px]"></a>
+        </div>
+      </div>
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+        <button type="button" onclick="closeErrorModal(); syncAllData(true);" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white">Tentar Novamente</button>
+        <button type="button" onclick="closeErrorModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-200">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SCRIPT PRINCIPAL ==================== -->
   <script>
-    const SUPABASE_URL = "https://mlvdgmvmuzbcughekpiz.supabase.co/rest/v1/protocolos_dashboard_state";
+    "use strict";
+
+    // =========================================================================
+    // 1. CONFIGURAÇÃO SUPABASE & MÉDICOS REMOVIDOS PERMANENTEMENTE
+    // =========================================================================
+    const SUPABASE_BASE_URL = "https://mlvdgmvmuzbcughekpiz.supabase.co";
+    const SUPABASE_STATE_URL = "https://mlvdgmvmuzbcughekpiz.supabase.co/rest/v1/protocolos_dashboard_state";
+    const SUPABASE_FREQ_URL = "https://mlvdgmvmuzbcughekpiz.supabase.co/rest/v1/frequencia_arritmologia";
     const SUPABASE_KEY = "sb_publishable_04TgybpwC683g-FRmfFLBg_2qwAVVzl";
     const ADMIN_TOKEN = "YWRtaW4yMDI2"; // admin2026
 
+    const REQUEST_TIMEOUT_MS = 12000;
+    const AUTO_SYNC_SECONDS = 60;
+    const PAGE_LIMIT = 1000;
+    const PREPOSITIONS_PT = new Set(["DA", "DE", "DO", "DAS", "DOS", "E"]);
+
+    // Médicos removidos permanentemente da base (também filtrados ao ler estado do Supabase)
+    const REMOVED_PROFESSIONALS = new Set([
+      "LUCAS SIMONETTO FAGANELLO",
+      "CRISTIAN KOCH WEBER",
+      "DANIEL GARCIA GOMES"
+    ]);
+
+    // Base embutida oficial atualizada: 79 vínculos (71 HEMATOLOGIA + 8 ARRITMOLOGIA)
     const INITIAL_EMBEDDED_DATA = [
       {"UF":"SP","Filial":"SÃO JOSE DOS CAMPOS","Unidade":"CENTRO MEDICO ESPECIALIDADES","Especialidades":"HEMATOLOGIA","Profissional":"ANA ALICE MONTEIRO ZUNG","STATUS TREINAMENTO":"CONCLUIDO"},
       {"UF":"PE","Filial":"RECIFE","Unidade":"CLÍNICA HEMATOLOGIA E ONCOLOGIA","Especialidades":"HEMATOLOGIA","Profissional":"ANA DULCE LIMA DE LUNA FREIRE","STATUS TREINAMENTO":"PENDENTE"},
@@ -293,9 +430,7 @@
       {"UF":"PE","Filial":"RECIFE","Unidade":"CLÍNICA HEMATOLOGIA E ONCOLOGIA","Especialidades":"HEMATOLOGIA","Profissional":"CAROLINA NATERCIA SILVA LIRA","STATUS TREINAMENTO":"PENDENTE"},
       {"UF":"MG","Filial":"BELO HORIZONTE - NDI MINAS","Unidade":"ONCOLOGIA AUGUSTO DE LIMA","Especialidades":"HEMATOLOGIA","Profissional":"CAROLINA RIBEIRO DE CASTRO PIRES","STATUS TREINAMENTO":"PENDENTE"},
       {"UF":"CE","Filial":"FORTALEZA","Unidade":"CLÍNICA LOBO FILHO","Especialidades":"HEMATOLOGIA","Profissional":"CIBELE NOBREGA AGUIAR","STATUS TREINAMENTO":"PENDENTE"},
-      {"UF":"RS","Filial":"SAO LEOPOLDO","Unidade":"CLÍNICA SAO LEOPOLDO","Especialidades":"HEMATOLOGIA","Profissional":"CRISTIAN KOCH WEBER","STATUS TREINAMENTO":"PENDENTE"},
       {"UF":"SP","Filial":"BAURU","Unidade":"CONS DANIEL DITZEL","Especialidades":"HEMATOLOGIA","Profissional":"DANIEL DITZEL SANTOS","STATUS TREINAMENTO":"PENDENTE"},
-      {"UF":"RS","Filial":"PORTO ALEGRE","Unidade":"CLÍNICA HUMANIZA","Especialidades":"ARRITMOLOGIA","Profissional":"DANIEL GARCIA GOMES","STATUS TREINAMENTO":"PENDENTE"},
       {"UF":"CE","Filial":"FORTALEZA","Unidade":"CLÍNICA LOBO FILHO","Especialidades":"HEMATOLOGIA","Profissional":"DEIVIDE DE SOUSA OLIVEIRA","STATUS TREINAMENTO":"PENDENTE"},
       {"UF":"RN","Filial":"NATAL","Unidade":"CLÍNICA ALECRIM","Especialidades":"HEMATOLOGIA","Profissional":"DIOGO BARBALHO CHAVES","STATUS TREINAMENTO":"PENDENTE"},
       {"UF":"BA","Filial":"SALVADOR","Unidade":"CLÍNICA PITUBA II","Especialidades":"ARRITMOLOGIA","Profissional":"EDUARDA SILVA RODRIGUES","STATUS TREINAMENTO":"PENDENTE"},
@@ -332,7 +467,6 @@
       {"UF":"SC","Filial":"JOINVILLE","Unidade":"HOSPITAL GERAL JOINVILLE","Especialidades":"HEMATOLOGIA","Profissional":"LEANDRO DE PADUA SANTO SILVA","STATUS TREINAMENTO":"PENDENTE"},
       {"UF":"SC","Filial":"JOINVILLE","Unidade":"ONCOLOGIA JARAGUA DO SUL","Especialidades":"HEMATOLOGIA","Profissional":"LEANDRO DE PADUA SANTO SILVA","STATUS TREINAMENTO":"PENDENTE"},
       {"UF":"MG","Filial":"BELO HORIZONTE - NDI MINAS","Unidade":"ONCOLOGIA AUGUSTO DE LIMA","Especialidades":"HEMATOLOGIA","Profissional":"LIVIA PASSINI GUIMARAES GOMES","STATUS TREINAMENTO":"PENDENTE"},
-      {"UF":"RS","Filial":"PORTO ALEGRE","Unidade":"CLÍNICA HUMANIZA","Especialidades":"ARRITMOLOGIA","Profissional":"LUCAS SIMONETTO FAGANELLO","STATUS TREINAMENTO":"PENDENTE"},
       {"UF":"GO","Filial":"GOIANIA","Unidade":"CLÍNICA C-139","Especialidades":"HEMATOLOGIA","Profissional":"LUIZ HENRIQUE SOUZA COSTA","STATUS TREINAMENTO":"PENDENTE"},
       {"UF":"MG","Filial":"BELO HORIZONTE - NDI MINAS","Unidade":"ONCOLOGIA AUGUSTO DE LIMA","Especialidades":"HEMATOLOGIA","Profissional":"MARCIA MICHELLE SOUZA DA SILVA","STATUS TREINAMENTO":"PENDENTE"},
       {"UF":"SP","Filial":"AMERICANA - NDI SP","Unidade":"QUALIVIDA AMERICANA","Especialidades":"ARRITMOLOGIA","Profissional":"MARCOS ROGERIO JOAQUIM","STATUS TREINAMENTO":"PENDENTE"},
@@ -360,8 +494,15 @@
       {"UF":"PE","Filial":"RECIFE","Unidade":"CLÍNICA HEMATOLOGIA E ONCOLOGIA","Especialidades":"HEMATOLOGIA","Profissional":"VIVIANE CUNHA CAIXETA GODOY","STATUS TREINAMENTO":"PENDENTE"}
     ];
 
-    let rawDataset = [];
-    let filteredDataset = [];
+    // =========================================================================
+    // 2. ESTADO GLOBAL DA APLICAÇÃO
+    // =========================================================================
+    let baseDataset = [];          // Base pura (vinda do estado do Supabase ou embutida, sem os 3 removidos)
+    let frequencyRecords = [];     // Linhas da tabela frequencia_arritmologia
+    let rawDataset = [];           // Base já cruzada com frequencia_arritmologia
+    let filteredDataset = [];      // Recorte ativo pelos filtros
+    let unmatchedFrequencies = []; // Registros da frequência sem correspondência na base
+
     let activeSpecialty = "ALL";
     let activeStatus = "ALL";
     let currentSortColumn = "UF";
@@ -370,56 +511,496 @@
     let chartUFInstance = null;
     let chartSpecialtyInstance = null;
 
-    window.addEventListener("DOMContentLoaded", async () => {
-      await loadDatasetFromSupabase();
-      populateUFDropdown();
-      populateFilialDropdown();
-      populateUnidadeDropdown();
-      applyFilters();
-    });
+    let isSyncing = false;
+    let countdown = AUTO_SYNC_SECONDS;
+    let lastSyncError = null;
+    let lastSyncErrorTime = null;
 
-    async function loadDatasetFromSupabase() {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 5000);
-      try {
-        const res = await fetch(`${SUPABASE_URL}?id=eq.1&select=dados,meta_texto`, {
-          method: "GET",
-          headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` },
-          signal: controller.signal
-        });
-        clearTimeout(timer);
-        if (res.ok) {
-          const rows = await res.json();
-          if (rows.length > 0 && Array.isArray(rows[0].dados) && rows[0].dados.length > 0) {
-            rawDataset = rows[0].dados;
-            document.getElementById("lastUpdatedText").textContent = rows[0].meta_texto || `Sincronizado (${rawDataset.length} vínculos)`;
-            return;
-          }
-        }
-      } catch (err) {
-        clearTimeout(timer);
-        console.warn("Usando base inicial:", err);
+    // =========================================================================
+    // 3. UTILITÁRIOS DE SEGURANÇA, NORMALIZAÇÃO E DATAS
+    // =========================================================================
+
+    /** Monta headers Supabase obedecendo a regra da chave sb_publishable_ */
+    function buildSupabaseHeaders(extra = {}) {
+      const headers = {
+        "apikey": SUPABASE_KEY,
+        "Accept": "application/json",
+        ...extra
+      };
+      if (SUPABASE_KEY.startsWith("eyJ")) {
+        headers["Authorization"] = `Bearer ${SUPABASE_KEY}`;
       }
-      rawDataset = JSON.parse(JSON.stringify(INITIAL_EMBEDDED_DATA));
-      document.getElementById("lastUpdatedText").textContent = "Base Inicial (82 vínculos)";
+      return headers;
     }
 
-    async function saveDatasetToSupabase(records, metaLabel) {
-      const res = await fetch(`${SUPABASE_URL}?on_conflict=id`, {
-        method: "POST",
-        headers: {
-          "apikey": SUPABASE_KEY,
-          "Authorization": `Bearer ${SUPABASE_KEY}`,
-          "Content-Type": "application/json",
-          "Prefer": "resolution=merge-duplicates"
-        },
-        body: JSON.stringify({ id: 1, dados: records, meta_texto: metaLabel, updated_at: new Date().toISOString() })
-      });
-      if (!res.ok) throw new Error(await res.text());
+    /** Escapa texto para inserção segura em HTML */
+    function escapeHtml(val) {
+      return String(val === null || val === undefined ? "" : val)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    /**
+     * Normalização primária de nomes:
+     * trim -> maiúsculas -> remove acentos -> remove títulos (DR., DRA., DR, DRA, PROF., DOUTOR/A)
+     * -> remove pontuação -> colapsa espaços.
+     */
+    function normalizarNome(str) {
+      if (str === null || str === undefined) return "";
+      let s = String(str)
+        .trim()
+        .toUpperCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+      s = s.replace(/^(?:(?:DR|DRA|PROF|DOUTOR|DOUTORA)\.?\s+)+/g, "");
+      s = s.replace(/[^A-Z0-9\s]/g, " ");
+      return s.replace(/\s+/g, " ").trim();
+    }
+
+    /** Chave secundária removendo preposições portuguesas (DA, DE, DO, DAS, DOS, E) */
+    function chaveSemPreposicoes(str) {
+      const norm = normalizarNome(str);
+      if (!norm) return "";
+      return norm.split(" ").filter(tok => tok && !PREPOSITIONS_PT.has(tok)).join(" ");
+    }
+
+    /** Chave compacta (sem espaços) para casar variações como "SANT ANA" vs "SANTANA" */
+    function chaveCompacta(str) {
+      return chaveSemPreposicoes(str).replace(/\s+/g, "");
+    }
+
+    /** Remove os 3 médicos excluídos permanentemente e garante campos padronizados */
+    function sanitizeBaseRecords(records) {
+      return (records || [])
+        .filter(r => {
+          if (!r || !r.Profissional) return false;
+          const norm = normalizarNome(r.Profissional);
+          return norm && !REMOVED_PROFESSIONALS.has(norm);
+        })
+        .map(r => ({
+          "UF": String(r.UF || "").trim().toUpperCase(),
+          "Filial": String(r.Filial || "").trim().toUpperCase(),
+          "Unidade": String(r.Unidade || "").trim().toUpperCase(),
+          "Especialidades": String(r.Especialidades || "").toUpperCase().includes("ARRITMO") ? "ARRITMOLOGIA" : "HEMATOLOGIA",
+          "Profissional": String(r.Profissional || "").trim().toUpperCase(),
+          "STATUS TREINAMENTO": String(r["STATUS TREINAMENTO"] || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().includes("CONCLUIDO") ? "CONCLUIDO" : "PENDENTE",
+          "DATA TREINAMENTO": String(r["DATA TREINAMENTO"] || "").trim()
+        }));
+    }
+
+    /** Extrai o dia calendário no formato DD/MM/YYYY a partir de datas ISO, BR ou timestamps */
+    function extrairDiaBR(valor) {
+      if (valor === null || valor === undefined) return "";
+      const raw = String(valor).trim();
+      if (!raw) return "";
+
+      // ISO: YYYY-MM-DD (com ou sem horário)
+      const iso = raw.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);
+      if (iso) {
+        const y = parseInt(iso[1], 10), m = parseInt(iso[2], 10), d = parseInt(iso[3], 10);
+        if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+          return `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${y}`;
+        }
+      }
+
+      // BR: DD/MM/YYYY ou DD/MM/YY
+      const br = raw.match(/(?:^|[^\d])(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})(?=[^\d]|$)/);
+      if (br) {
+        const d = parseInt(br[1], 10), m = parseInt(br[2], 10);
+        let y = parseInt(br[3], 10);
+        if (br[3].length === 2) y += 2000;
+        if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+          return `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${y}`;
+        }
+      }
+
+      // Parcial DD/MM
+      const shortBr = raw.match(/(?:^|[^\d])(\d{1,2})\/(\d{1,2})(?!\/\d)(?=[^\d]|$)/);
+      if (shortBr) {
+        const d = parseInt(shortBr[1], 10), m = parseInt(shortBr[2], 10);
+        if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+          return `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${new Date().getFullYear()}`;
+        }
+      }
+
+      return "";
+    }
+
+    /** Converte DD/MM/YYYY em chave ordenável YYYY-MM-DD */
+    function chaveOrdenacaoDia(valor) {
+      const dia = extrairDiaBR(valor);
+      if (!dia) return "9999-99-99";
+      const [d, m, y] = dia.split("/");
+      return `${y}-${m}-${d}`;
     }
 
     function encodeToken(str) {
       try { return btoa(unescape(encodeURIComponent(str))); } catch (e) { return str; }
+    }
+
+    // =========================================================================
+    // 4. INICIALIZAÇÃO IMEDIATA + SINCRONIZAÇÃO COM SUPABASE (60s)
+    // =========================================================================
+
+    window.addEventListener("DOMContentLoaded", () => {
+      // Renderiza imediatamente os 79 vínculos embutidos antes de aguardar rede
+      baseDataset = sanitizeBaseRecords(INITIAL_EMBEDDED_DATA);
+      mergeBaseWithFrequencies();
+      document.getElementById("lastUpdatedText").textContent = `Base Inicial (${rawDataset.length} vínculos)`;
+      refreshAllDropdownsAndView();
+
+      startAutoSyncCountdown();
+      syncAllData(false);
+    });
+
+    /** Atualiza o badge visual de status do Supabase no cabeçalho */
+    function setSyncPill(mode, text) {
+      const pill = document.getElementById("syncStatusPill");
+      const dot = document.getElementById("syncStatusDot");
+      const label = document.getElementById("syncStatusText");
+      if (!pill || !dot || !label) return;
+
+      label.textContent = text;
+      if (mode === "connected") {
+        pill.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-emerald-500/20 text-emerald-200 border-emerald-400/40 transition-all";
+        dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+      } else if (mode === "syncing") {
+        pill.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-amber-500/20 text-amber-200 border-amber-400/40 transition-all";
+        dot.className = "w-2 h-2 rounded-full bg-amber-300 animate-pulse-dot";
+      } else {
+        pill.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-rose-500/25 hover:bg-rose-500/35 text-rose-100 border-rose-400/50 cursor-pointer transition-all";
+        dot.className = "w-2 h-2 rounded-full bg-rose-400";
+      }
+    }
+
+    function onStatusPillClick() {
+      if (lastSyncError) {
+        openErrorModal();
+      }
+    }
+
+    function updateCountdownLabel() {
+      const el = document.getElementById("countdownPill");
+      if (!el) return;
+      el.textContent = isSyncing ? "Sincronizando..." : `Próx. sync em ${countdown}s`;
+    }
+
+    function startAutoSyncCountdown() {
+      setInterval(() => {
+        if (isSyncing) return;
+        countdown -= 1;
+        if (countdown <= 0) {
+          syncAllData(false);
+        } else {
+          updateCountdownLabel();
+        }
+      }, 1000);
+    }
+
+    /** Executa fetch com AbortController de 12s */
+    async function fetchWithTimeout(url, options = {}) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    /** Busca o estado salvo em protocolos_dashboard_state (id=1) */
+    async function fetchDashboardState() {
+      const url = `${SUPABASE_STATE_URL}?id=eq.1&select=dados,meta_texto`;
+      const res = await fetchWithTimeout(url, {
+        method: "GET",
+        headers: buildSupabaseHeaders()
+      });
+      if (!res.ok) {
+        const body = await res.text().catch(() => "");
+        throw new Error(`HTTP ${res.status} em protocolos_dashboard_state${body ? ": " + body.slice(0, 200) : ""}`);
+      }
+      const rows = await res.json();
+      if (Array.isArray(rows) && rows.length > 0 && Array.isArray(rows[0].dados) && rows[0].dados.length > 0) {
+        return {
+          records: sanitizeBaseRecords(rows[0].dados),
+          metaTexto: rows[0].meta_texto || ""
+        };
+      }
+      return null;
+    }
+
+    /** Busca todas as linhas de frequencia_arritmologia com paginação (limit=1000 + offset) */
+    async function fetchFrequenciaArritmologia() {
+      const allRows = [];
+      let offset = 0;
+
+      while (offset < 50000) {
+        const url = `${SUPABASE_FREQ_URL}?select=*&limit=${PAGE_LIMIT}&offset=${offset}`;
+        const res = await fetchWithTimeout(url, {
+          method: "GET",
+          headers: buildSupabaseHeaders()
+        });
+        if (!res.ok) {
+          const body = await res.text().catch(() => "");
+          throw new Error(`HTTP ${res.status} em frequencia_arritmologia${body ? ": " + body.slice(0, 200) : ""}`);
+        }
+        const chunk = await res.json();
+        if (!Array.isArray(chunk)) {
+          throw new Error("Resposta inesperada (não é array) em frequencia_arritmologia.");
+        }
+        for (let i = 0; i < chunk.length; i++) {
+          allRows.push(chunk[i]);
+        }
+        if (chunk.length < PAGE_LIMIT) break;
+        offset += PAGE_LIMIT;
+      }
+
+      return allRows;
+    }
+
+    /** Sincroniza em paralelo protocolos_dashboard_state + frequencia_arritmologia */
+    async function syncAllData(isManual) {
+      if (isSyncing) return;
+      isSyncing = true;
+
+      const btn = document.getElementById("btnRefreshNow");
+      const icon = document.getElementById("refreshIcon");
+      if (btn) btn.disabled = true;
+      if (icon) icon.classList.add("fa-spin");
+      setSyncPill("syncing", "Sincronizando frequência...");
+      updateCountdownLabel();
+
+      try {
+        const [stateResult, freqResult] = await Promise.allSettled([
+          fetchDashboardState(),
+          fetchFrequenciaArritmologia()
+        ]);
+
+        const errors = [];
+
+        if (stateResult.status === "fulfilled" && stateResult.value) {
+          baseDataset = stateResult.value.records;
+          const metaLabel = stateResult.value.metaTexto || `Sincronizado (${baseDataset.length} vínculos)`;
+          document.getElementById("lastUpdatedText").textContent = metaLabel;
+        } else if (stateResult.status === "rejected") {
+          errors.push(`Estado: ${stateResult.reason?.message || stateResult.reason}`);
+        }
+
+        if (freqResult.status === "fulfilled") {
+          frequencyRecords = freqResult.value;
+        } else {
+          errors.push(`Frequência: ${freqResult.reason?.message || freqResult.reason}`);
+        }
+
+        mergeBaseWithFrequencies();
+        refreshAllDropdownsAndView();
+
+        if (freqResult.status === "fulfilled") {
+          lastSyncError = errors.length ? errors.join("\n") : null;
+          lastSyncErrorTime = errors.length ? new Date().toLocaleString("pt-BR") : null;
+
+          const hora = new Date().toLocaleTimeString("pt-BR", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit"
+          });
+          setSyncPill("connected", `Frequência online • ${hora}`);
+
+          const summaryEl = document.getElementById("freqSyncSummaryBadge");
+          if (summaryEl) {
+            summaryEl.textContent = `${frequencyRecords.length} registro(s) lido(s) de frequencia_arritmologia • ${hora}`;
+          }
+
+          if (isManual) {
+            showToast(`Sincronizado! ${rawDataset.length} vínculos e ${frequencyRecords.length} registro(s) de frequência.`, "success");
+          }
+        } else {
+          const msg = errors.join("\n") || "Falha ao consultar frequencia_arritmologia no Supabase.";
+          lastSyncError = msg;
+          lastSyncErrorTime = new Date().toLocaleString("pt-BR");
+          setSyncPill("error", "Erro na frequência • Ver detalhes");
+          if (isManual) {
+            showToast("Erro ao sincronizar frequência. Clique no selo vermelho para ver detalhes.", "error");
+          }
+        }
+      } catch (err) {
+        lastSyncError = err?.message || String(err);
+        lastSyncErrorTime = new Date().toLocaleString("pt-BR");
+        setSyncPill("error", "Erro ao sincronizar • Ver detalhes");
+        if (isManual) showToast("Erro ao sincronizar com o Supabase.", "error");
+      } finally {
+        isSyncing = false;
+        countdown = AUTO_SYNC_SECONDS;
+        if (btn) btn.disabled = false;
+        if (icon) icon.classList.remove("fa-spin");
+        updateCountdownLabel();
+      }
+    }
+
+    /** Salva nova base no Supabase (protocolos_dashboard_state) obedecendo a regra de header */
+    async function saveDatasetToSupabase(records, metaLabel) {
+      const cleaned = sanitizeBaseRecords(records);
+      const res = await fetchWithTimeout(`${SUPABASE_STATE_URL}?on_conflict=id`, {
+        method: "POST",
+        headers: buildSupabaseHeaders({
+          "Content-Type": "application/json",
+          "Prefer": "resolution=merge-duplicates"
+        }),
+        body: JSON.stringify({
+          id: 1,
+          dados: cleaned,
+          meta_texto: metaLabel,
+          updated_at: new Date().toISOString()
+        })
+      });
+      if (!res.ok) throw new Error(await res.text());
+      return cleaned;
+    }
+
+    // =========================================================================
+    // 5. CRUZAMENTO INTELIGENTE: BASE (79 VÍNCULOS) x frequencia_arritmologia
+    // =========================================================================
+
+    function mergeBaseWithFrequencies() {
+      // Cria cópia limpa da base (garantindo remoção dos 3 médicos)
+      const merged = sanitizeBaseRecords(baseDataset).map(r => ({ ...r }));
+
+      // Constrói índices de busca para a base: exato, sem preposições e compacto (sem espaços)
+      const exactIndex = new Map();
+      const noPrepGroups = new Map();
+      const compactGroups = new Map();
+
+      merged.forEach(row => {
+        const kExact = normalizarNome(row.Profissional);
+        const kNoPrep = chaveSemPreposicoes(row.Profissional);
+        const kCompact = chaveCompacta(row.Profissional);
+
+        if (kExact) {
+          if (!exactIndex.has(kExact)) exactIndex.set(kExact, []);
+          exactIndex.get(kExact).push(row);
+        }
+        if (kNoPrep) {
+          if (!noPrepGroups.has(kNoPrep)) noPrepGroups.set(kNoPrep, { names: new Set(), rows: [] });
+          noPrepGroups.get(kNoPrep).names.add(kExact);
+          noPrepGroups.get(kNoPrep).rows.push(row);
+        }
+        if (kCompact) {
+          if (!compactGroups.has(kCompact)) compactGroups.set(kCompact, { names: new Set(), rows: [] });
+          compactGroups.get(kCompact).names.add(kExact);
+          compactGroups.get(kCompact).rows.push(row);
+        }
+      });
+
+      function localizarNaBase(nomeBruto, nomeNormalizado) {
+        const k1 = normalizarNome(nomeNormalizado || nomeBruto);
+        if (!k1) return null;
+
+        // 1) Correspondência exata normalizada
+        if (exactIndex.has(k1)) return exactIndex.get(k1);
+        const k2 = normalizarNome(nomeBruto);
+        if (k2 && k2 !== k1 && exactIndex.has(k2)) return exactIndex.get(k2);
+
+        // 2) Correspondência sem preposições (ex.: "CAROLINA NATERCIA DA SILVA LIRA" <-> "CAROLINA NATERCIA SILVA LIRA")
+        const np1 = chaveSemPreposicoes(k1);
+        if (np1 && noPrepGroups.has(np1)) return noPrepGroups.get(np1).rows;
+
+        // 3) Correspondência compacta sem espaços (ex.: "GERALDO SANT ANA" <-> "GERALDO SANTANA")
+        const cp1 = chaveCompacta(k1);
+        if (cp1 && compactGroups.has(cp1)) return compactGroups.get(cp1).rows;
+
+        return null;
+      }
+
+      const unmatchedList = [];
+      const unmatchedDedup = new Set();
+      const matchedCompactKeys = new Map(); // compactKey -> melhor data_realizacao
+
+      (frequencyRecords || []).forEach(freq => {
+        const nomeRaw = String(freq.profissional || freq.nome || "").trim();
+        const normKey = normalizarNome(freq.profissional_normalizado || nomeRaw);
+        if (!normKey || normKey === "ANONYMOUS") return;
+
+        const dataFreq = String(freq.data_realizacao || freq.data_treinamento || freq.data || "").trim();
+        const unidadeFreq = String(freq.unidade || freq.clinica || "").trim().toUpperCase();
+        const crmFreq = String(freq.crm || "").trim().toUpperCase();
+        const espFreq = String(freq.especialidade || "").trim().toUpperCase();
+
+        const matchedRows = localizarNaBase(nomeRaw, freq.profissional_normalizado);
+        if (matchedRows && matchedRows.length > 0) {
+          matchedRows.forEach(row => {
+            row["STATUS TREINAMENTO"] = "CONCLUIDO";
+            if (dataFreq) {
+              row["DATA TREINAMENTO"] = dataFreq;
+            }
+            const cKey = chaveCompacta(row.Profissional);
+            if (cKey) {
+              const existing = matchedCompactKeys.get(cKey) || "";
+              if (!existing || (dataFreq && chaveOrdenacaoDia(dataFreq) >= chaveOrdenacaoDia(existing))) {
+                matchedCompactKeys.set(cKey, dataFreq || existing);
+              }
+            }
+          });
+        } else {
+          if (!unmatchedDedup.has(normKey)) {
+            unmatchedDedup.add(normKey);
+            unmatchedList.push({
+              nome: (nomeRaw || normKey).toUpperCase(),
+              unidade: unidadeFreq || "-",
+              crm: crmFreq || "-",
+              especialidade: espFreq || "-",
+              data: dataFreq || "-"
+            });
+          }
+        }
+      });
+
+      // Propaga CONCLUIDO e DATA TREINAMENTO para todos os vínculos do mesmo profissional quando houve match na frequência
+      merged.forEach(row => {
+        const cKey = chaveCompacta(row.Profissional);
+        if (cKey && matchedCompactKeys.has(cKey)) {
+          row["STATUS TREINAMENTO"] = "CONCLUIDO";
+          const dataProp = matchedCompactKeys.get(cKey);
+          if (dataProp && !row["DATA TREINAMENTO"]) {
+            row["DATA TREINAMENTO"] = dataProp;
+          }
+        }
+      });
+
+      unmatchedList.sort((a, b) => a.nome.localeCompare(b.nome));
+
+      rawDataset = merged;
+      unmatchedFrequencies = unmatchedList;
+      updateUnmatchedBanner();
+    }
+
+    function updateUnmatchedBanner() {
+      const banner = document.getElementById("unmatchedBanner");
+      const title = document.getElementById("unmatchedBannerTitle");
+      if (!banner || !title) return;
+
+      const count = unmatchedFrequencies.length;
+      if (count > 0) {
+        const label = count === 1 ? "registro" : "registros";
+        title.textContent = `${count} ${label} da frequência sem correspondência exata na base — Ver Lista`;
+        banner.classList.remove("hidden");
+      } else {
+        banner.classList.add("hidden");
+      }
+    }
+
+    // =========================================================================
+    // 6. FILTROS RÁPIDOS & CASCATA (UF -> FILIAL -> UNIDADE -> DATA TREINAMENTO)
+    // =========================================================================
+
+    function refreshAllDropdownsAndView() {
+      populateUFDropdown();
+      populateFilialDropdown();
+      populateUnidadeDropdown();
+      populateDataTreinamentoDropdown();
+      applyFilters();
     }
 
     function setQuickSpecialty(spec) {
@@ -427,6 +1008,7 @@
       document.getElementById("tabSpecALL").className = spec === "ALL" ? "px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-white shadow-sm" : "px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200";
       document.getElementById("tabSpecHEMA").className = spec === "HEMATOLOGIA" ? "px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-rose-600 text-white shadow-sm" : "px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200";
       document.getElementById("tabSpecARRI").className = spec === "ARRITMOLOGIA" ? "px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-sm" : "px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200";
+      populateDataTreinamentoDropdown();
       applyFilters();
     }
 
@@ -442,8 +1024,9 @@
       const sel = document.getElementById("filterUF");
       const cur = sel.value || "ALL";
       const ufs = [...new Set(rawDataset.map(r => r.UF).filter(Boolean))].sort();
-      sel.innerHTML = `<option value="ALL">Todas as UFs (${ufs.length})</option>` + ufs.map(u => `<option value="${u}">${u} (${rawDataset.filter(r => r.UF === u).length})</option>`).join("");
-      if (ufs.includes(cur)) sel.value = cur;
+      sel.innerHTML = `<option value="ALL">Todas as UFs (${ufs.length})</option>` +
+        ufs.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)} (${rawDataset.filter(r => r.UF === u).length})</option>`).join("");
+      sel.value = ufs.includes(cur) ? cur : "ALL";
     }
 
     function populateFilialDropdown() {
@@ -452,7 +1035,8 @@
       const cur = sel.value || "ALL";
       const sub = uf === "ALL" ? rawDataset : rawDataset.filter(r => r.UF === uf);
       const list = [...new Set(sub.map(r => r.Filial).filter(Boolean))].sort();
-      sel.innerHTML = `<option value="ALL">Todas as Filiais (${list.length})</option>` + list.map(f => `<option value="${f}">${f} (${sub.filter(r => r.Filial === f).length})</option>`).join("");
+      sel.innerHTML = `<option value="ALL">Todas as Filiais (${list.length})</option>` +
+        list.map(f => `<option value="${escapeHtml(f)}">${escapeHtml(f)} (${sub.filter(r => r.Filial === f).length})</option>`).join("");
       sel.value = list.includes(cur) ? cur : "ALL";
     }
 
@@ -465,27 +1049,73 @@
       if (uf !== "ALL") sub = sub.filter(r => r.UF === uf);
       if (fil !== "ALL") sub = sub.filter(r => r.Filial === fil);
       const list = [...new Set(sub.map(r => r.Unidade).filter(Boolean))].sort();
-      sel.innerHTML = `<option value="ALL">Todas as Unidades (${list.length})</option>` + list.map(u => `<option value="${u}">${u} (${sub.filter(r => r.Unidade === u).length})</option>`).join("");
+      sel.innerHTML = `<option value="ALL">Todas as Unidades (${list.length})</option>` +
+        list.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)} (${sub.filter(r => r.Unidade === u).length})</option>`).join("");
       sel.value = list.includes(cur) ? cur : "ALL";
     }
 
-    function onUFChange() { populateFilialDropdown(); populateUnidadeDropdown(); applyFilters(); }
-    function onFilialChange() { populateUnidadeDropdown(); applyFilters(); }
+    /** Popula dinamicamente o filtro Data do Treinamento (DD/MM/YYYY) em ordem cronológica */
+    function populateDataTreinamentoDropdown() {
+      const uf = document.getElementById("filterUF").value;
+      const fil = document.getElementById("filterFilial").value;
+      const uni = document.getElementById("filterUnidade").value;
+      const sel = document.getElementById("filterDataTreinamento");
+      const cur = sel.value || "ALL";
+
+      let sub = rawDataset;
+      if (activeSpecialty !== "ALL") sub = sub.filter(r => r.Especialidades === activeSpecialty);
+      if (uf !== "ALL") sub = sub.filter(r => r.UF === uf);
+      if (fil !== "ALL") sub = sub.filter(r => r.Filial === fil);
+      if (uni !== "ALL") sub = sub.filter(r => r.Unidade === uni);
+
+      const dayCounts = new Map();
+      sub.forEach(r => {
+        const dia = extrairDiaBR(r["DATA TREINAMENTO"]);
+        if (dia) {
+          dayCounts.set(dia, (dayCounts.get(dia) || 0) + 1);
+        }
+      });
+
+      const dias = Array.from(dayCounts.keys()).sort((a, b) => chaveOrdenacaoDia(a).localeCompare(chaveOrdenacaoDia(b)));
+      sel.innerHTML = `<option value="ALL">Todas as Datas (${dias.length})</option>` +
+        dias.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)} (${dayCounts.get(d)})</option>`).join("");
+      sel.value = dias.includes(cur) ? cur : "ALL";
+    }
+
+    function onUFChange() {
+      populateFilialDropdown();
+      populateUnidadeDropdown();
+      populateDataTreinamentoDropdown();
+      applyFilters();
+    }
+
+    function onFilialChange() {
+      populateUnidadeDropdown();
+      populateDataTreinamentoDropdown();
+      applyFilters();
+    }
+
+    function onUnidadeChange() {
+      populateDataTreinamentoDropdown();
+      applyFilters();
+    }
 
     function resetAllFilters() {
       document.getElementById("filterSearch").value = "";
       document.getElementById("filterUF").value = "ALL";
       populateFilialDropdown();
       populateUnidadeDropdown();
+      document.getElementById("filterDataTreinamento").value = "ALL";
       setQuickSpecialty("ALL");
       setQuickStatus("ALL");
     }
 
     function applyFilters() {
-      const search = (document.getElementById("filterSearch").value || "").trim().toUpperCase();
+      const search = normalizarNome(document.getElementById("filterSearch").value || "");
       const uf = document.getElementById("filterUF").value;
       const fil = document.getElementById("filterFilial").value;
       const uni = document.getElementById("filterUnidade").value;
+      const diaTrein = document.getElementById("filterDataTreinamento").value;
 
       document.getElementById("pillCountAll").textContent = rawDataset.length;
       document.getElementById("pillCountHema").textContent = rawDataset.filter(r => r.Especialidades === "HEMATOLOGIA").length;
@@ -497,7 +1127,11 @@
         if (uf !== "ALL" && r.UF !== uf) return false;
         if (fil !== "ALL" && r.Filial !== fil) return false;
         if (uni !== "ALL" && r.Unidade !== uni) return false;
-        if (search && !`${r.Profissional} ${r.Unidade} ${r.Filial} ${r.UF}`.toUpperCase().includes(search)) return false;
+        if (diaTrein !== "ALL" && extrairDiaBR(r["DATA TREINAMENTO"]) !== diaTrein) return false;
+        if (search) {
+          const hay = normalizarNome(`${r.Profissional} ${r.Unidade} ${r.Filial} ${r.UF}`);
+          if (!hay.includes(search)) return false;
+        }
         return true;
       });
 
@@ -507,6 +1141,10 @@
       renderTable();
     }
 
+    // =========================================================================
+    // 7. KPIs, GRÁFICOS CHART.JS, CARDS DE UNIDADES E TABELA
+    // =========================================================================
+
     function updateKPICards() {
       const total = filteredDataset.length;
       const conc = filteredDataset.filter(r => r["STATUS TREINAMENTO"] === "CONCLUIDO").length;
@@ -515,7 +1153,7 @@
       const pPend = total ? ((pend / total) * 100).toFixed(1) : "0.0";
 
       document.getElementById("kpiTotalRecords").textContent = total;
-      document.getElementById("kpiUniqueProfs").textContent = new Set(filteredDataset.map(r => r.Profissional)).size;
+      document.getElementById("kpiUniqueProfs").textContent = new Set(filteredDataset.map(r => normalizarNome(r.Profissional))).size;
       document.getElementById("kpiConcluidos").textContent = conc;
       document.getElementById("kpiTaxaGlobal").textContent = `${pConc}%`;
       document.getElementById("kpiBarGlobal").style.width = `${pConc}%`;
@@ -549,9 +1187,11 @@
         const u = r.UF || "N/A";
         if (!ufStats[u]) ufStats[u] = { c: 0, p: 0, t: 0 };
         ufStats[u].t++;
-        if (r["STATUS TREINAMENTO"] === "CONCLUIDO") ufStats[u].c++; else ufStats[u].p++;
+        if (r["STATUS TREINAMENTO"] === "CONCLUIDO") ufStats[u].c++;
+        else ufStats[u].p++;
       });
       const ufs = Object.keys(ufStats).sort((a, b) => ufStats[b].t - ufStats[a].t);
+
       if (chartUFInstance) chartUFInstance.destroy();
       chartUFInstance = new Chart(document.getElementById("chartUF"), {
         type: "bar",
@@ -563,9 +1203,20 @@
           ]
         },
         options: {
-          responsive: true, maintainAspectRatio: false,
-          onClick: (e, el) => { if (el.length) { const u = ufs[el[0].index]; const s = document.getElementById("filterUF"); s.value = s.value === u ? "ALL" : u; onUFChange(); } },
-          scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } } }
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: (e, el) => {
+            if (el.length) {
+              const u = ufs[el[0].index];
+              const s = document.getElementById("filterUF");
+              s.value = s.value === u ? "ALL" : u;
+              onUFChange();
+            }
+          },
+          scales: {
+            x: { stacked: true, grid: { display: false } },
+            y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
+          }
         }
       });
 
@@ -573,6 +1224,7 @@
       const hP = filteredDataset.filter(r => r.Especialidades === "HEMATOLOGIA" && r["STATUS TREINAMENTO"] !== "CONCLUIDO").length;
       const aC = filteredDataset.filter(r => r.Especialidades === "ARRITMOLOGIA" && r["STATUS TREINAMENTO"] === "CONCLUIDO").length;
       const aP = filteredDataset.filter(r => r.Especialidades === "ARRITMOLOGIA" && r["STATUS TREINAMENTO"] !== "CONCLUIDO").length;
+
       if (chartSpecialtyInstance) chartSpecialtyInstance.destroy();
       chartSpecialtyInstance = new Chart(document.getElementById("chartSpecialty"), {
         type: "doughnut",
@@ -580,44 +1232,72 @@
           labels: ["Hemato (Conc.)", "Hemato (Pend.)", "Arritmo (Conc.)", "Arritmo (Pend.)"],
           datasets: [{ data: [hC, hP, aC, aP], backgroundColor: ["#10b981", "#f43f5e", "#06b6d4", "#6366f1"], borderWidth: 2, borderColor: "#fff" }]
         },
-        options: { responsive: true, maintainAspectRatio: false, cutout: "64%", plugins: { legend: { position: "bottom" } } }
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "64%",
+          plugins: { legend: { position: "bottom" } }
+        }
       });
     }
 
     function renderUnidadesProgress() {
       const container = document.getElementById("unidadesProgressContainer");
       const mode = document.getElementById("sortUnidadesMode").value;
+      const selectedUni = document.getElementById("filterUnidade").value;
       const map = {};
+
       filteredDataset.forEach(r => {
         const k = r.Unidade || "NÃO INFORMADA";
         if (!map[k]) map[k] = { unidade: k, uf: r.UF, filial: r.Filial, total: 0, c: 0, p: 0 };
         map[k].total++;
-        if (r["STATUS TREINAMENTO"] === "CONCLUIDO") map[k].c++; else map[k].p++;
+        if (r["STATUS TREINAMENTO"] === "CONCLUIDO") map[k].c++;
+        else map[k].p++;
       });
+
       let list = Object.values(map).map(x => ({ ...x, perc: x.total ? (x.c / x.total) * 100 : 0 }));
       if (mode === "VOLUME") list.sort((a, b) => b.total - a.total);
       else if (mode === "ADESAO_DESC") list.sort((a, b) => b.perc - a.perc);
       else list.sort((a, b) => b.p - a.p);
 
-      container.innerHTML = list.map(u => `
-        <div onclick="selectUnidadeCard('${u.unidade.replace(/'/g, "\\'")}')" class="p-3.5 rounded-xl border bg-slate-50 hover:bg-slate-100 border-slate-200 cursor-pointer">
-          <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5"><span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-800 text-white">${u.uf}</span><h4 class="text-xs font-bold truncate">${u.unidade}</h4></div>
-              <p class="text-[11px] text-slate-500 truncate mt-0.5">${u.filial}</p>
+      container.innerHTML = list.map(u => {
+        const isSelected = selectedUni === u.unidade;
+        const cardStyle = isSelected
+          ? "bg-orange-50 border-orange-400 ring-1 ring-orange-300"
+          : "bg-slate-50 hover:bg-slate-100 border-slate-200";
+        return `
+          <div data-unit-card="${escapeHtml(u.unidade)}" class="p-3.5 rounded-xl border ${cardStyle} cursor-pointer transition-colors">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-800 text-white">${escapeHtml(u.uf)}</span>
+                  <h4 class="text-xs font-bold truncate">${escapeHtml(u.unidade)}</h4>
+                </div>
+                <p class="text-[11px] text-slate-500 truncate mt-0.5">${escapeHtml(u.filial)}</p>
+              </div>
+              <span class="px-2 py-0.5 text-[11px] font-bold rounded-lg bg-slate-200">${u.perc.toFixed(0)}%</span>
             </div>
-            <span class="px-2 py-0.5 text-[11px] font-bold rounded-lg bg-slate-200">${u.perc.toFixed(0)}%</span>
-          </div>
-          <div class="w-full bg-slate-200 h-1.5 rounded-full mt-2 overflow-hidden"><div class="bg-emerald-500 h-full" style="width:${u.perc}%"></div></div>
-          <div class="flex justify-between text-[11px] text-slate-500 mt-2"><span><strong class="text-emerald-700">${u.c}</strong> conc.</span><span><strong class="text-orange-600">${u.p}</strong> pend.</span><span>Total: ${u.total}</span></div>
-        </div>`).join("");
+            <div class="w-full bg-slate-200 h-1.5 rounded-full mt-2 overflow-hidden">
+              <div class="bg-emerald-500 h-full" style="width:${u.perc}%"></div>
+            </div>
+            <div class="flex justify-between text-[11px] text-slate-500 mt-2">
+              <span><strong class="text-emerald-700">${u.c}</strong> conc.</span>
+              <span><strong class="text-orange-600">${u.p}</strong> pend.</span>
+              <span>Total: ${u.total}</span>
+            </div>
+          </div>`;
+      }).join("");
     }
 
-    function selectUnidadeCard(name) {
+    // Delegação de clique nos cards de unidade (segura para apóstrofos/caracteres especiais)
+    document.getElementById("unidadesProgressContainer").addEventListener("click", (e) => {
+      const card = e.target.closest("[data-unit-card]");
+      if (!card) return;
+      const name = card.getAttribute("data-unit-card");
       const sel = document.getElementById("filterUnidade");
       sel.value = sel.value === name ? "ALL" : name;
-      applyFilters();
-    }
+      onUnidadeChange();
+    });
 
     function sortTableBy(col) {
       if (currentSortColumn === col) currentSortAsc = !currentSortAsc;
@@ -628,31 +1308,58 @@
     function renderTable() {
       const tbody = document.getElementById("professionalsTableBody");
       document.getElementById("tableCountBadge").textContent = filteredDataset.length;
+
       if (!filteredDataset.length) {
         tbody.innerHTML = "";
         document.getElementById("tableEmptyState").classList.remove("hidden");
         return;
       }
       document.getElementById("tableEmptyState").classList.add("hidden");
+
       const sorted = [...filteredDataset].sort((a, b) => {
-        const va = String(a[currentSortColumn] || "").toUpperCase();
-        const vb = String(b[currentSortColumn] || "").toUpperCase();
+        if (currentSortColumn === "DATA TREINAMENTO") {
+          const ka = chaveOrdenacaoDia(a["DATA TREINAMENTO"]);
+          const kb = chaveOrdenacaoDia(b["DATA TREINAMENTO"]);
+          return ka < kb ? (currentSortAsc ? -1 : 1) : ka > kb ? (currentSortAsc ? 1 : -1) : 0;
+        }
+        const va = normalizarNome(a[currentSortColumn] || "");
+        const vb = normalizarNome(b[currentSortColumn] || "");
         return va < vb ? (currentSortAsc ? -1 : 1) : va > vb ? (currentSortAsc ? 1 : -1) : 0;
       });
-      tbody.innerHTML = sorted.map(r => `
-        <tr class="hover:bg-slate-50">
-          <td class="py-3 px-4 font-bold">${r.UF || "-"}</td>
-          <td class="py-3 px-4 text-slate-600">${r.Filial || "-"}</td>
-          <td class="py-3 px-4 font-semibold">${r.Unidade || "-"}</td>
-          <td class="py-3 px-4">${r.Especialidades}</td>
-          <td class="py-3 px-4 font-bold">${r.Profissional || "-"}</td>
-          <td class="py-3 px-4 text-center">
-            <span class="px-3 py-1 rounded-full text-xs font-bold ${r["STATUS TREINAMENTO"] === "CONCLUIDO" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}">
-              ${r["STATUS TREINAMENTO"] === "CONCLUIDO" ? "CONCLUÍDO" : "PENDENTE"}
-            </span>
-          </td>
-        </tr>`).join("");
+
+      tbody.innerHTML = sorted.map(r => {
+        const isConcluido = r["STATUS TREINAMENTO"] === "CONCLUIDO";
+        const dataRaw = r["DATA TREINAMENTO"] || "";
+        const diaBR = extrairDiaBR(dataRaw);
+        const dataDisplay = diaBR || dataRaw || "-";
+        const dataBadge = dataRaw
+          ? `<span title="${escapeHtml(dataRaw)}" class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">${escapeHtml(dataDisplay)}</span>`
+          : `<span class="text-slate-400">-</span>`;
+
+        const specBadge = r.Especialidades === "ARRITMOLOGIA"
+          ? `<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700"><span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>ARRITMOLOGIA</span>`
+          : `<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>HEMATOLOGIA</span>`;
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 px-4 font-bold">${escapeHtml(r.UF || "-")}</td>
+            <td class="py-3 px-4 text-slate-600">${escapeHtml(r.Filial || "-")}</td>
+            <td class="py-3 px-4 font-semibold">${escapeHtml(r.Unidade || "-")}</td>
+            <td class="py-3 px-4 whitespace-nowrap">${specBadge}</td>
+            <td class="py-3 px-4 font-bold">${escapeHtml(r.Profissional || "-")}</td>
+            <td class="py-3 px-4 text-center">
+              <span class="px-3 py-1 rounded-full text-xs font-bold ${isConcluido ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}">
+                ${isConcluido ? "CONCLUÍDO" : "PENDENTE"}
+              </span>
+            </td>
+            <td class="py-3 px-4 text-center whitespace-nowrap">${dataBadge}</td>
+          </tr>`;
+      }).join("");
     }
+
+    // =========================================================================
+    // 8. MODAL ADMIN & IMPORTAÇÃO DE PLANILHA EXCEL
+    // =========================================================================
 
     function openAdminModal() {
       document.getElementById("adminModal").classList.remove("hidden");
@@ -693,8 +1400,9 @@
       reader.onload = async (evt) => {
         try {
           const wb = XLSX.read(new Uint8Array(evt.target.result), { type: "array" });
-          let sheet = wb.SheetNames.find(n => n.toUpperCase().includes("ACOMPANHAMENTO")) || wb.SheetNames[0];
+          const sheet = wb.SheetNames.find(n => n.toUpperCase().includes("ACOMPANHAMENTO")) || wb.SheetNames[0];
           const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheet], { defval: "" });
+
           const records = rows.map(row => {
             const m = {};
             Object.keys(row).forEach(k => m[k.trim().toUpperCase()] = row[k]);
@@ -702,11 +1410,23 @@
             const prof = String(m["PROFISSIONAL"] || m["MEDICO"] || m["MÉDICO"] || "").trim().toUpperCase();
             const uni = String(m["UNIDADE"] || m["UNIDADES"] || "").trim().toUpperCase();
             if (!uf && !prof && !uni) return null;
+            if (REMOVED_PROFESSIONALS.has(normalizarNome(prof))) return null;
+
             let esp = String(m["ESPECIALIDADES"] || m["ESPECIALIDADE"] || "").trim().toUpperCase();
             esp = esp.includes("ARRITMO") ? "ARRITMOLOGIA" : "HEMATOLOGIA";
             const st = String(m["STATUS TREINAMENTO"] || m["STATUS"] || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
             const finalSt = (st.includes("CONCLUIDO") || st.includes("REALIZADO") || st === "OK" || st === "SIM") ? "CONCLUIDO" : "PENDENTE";
-            return { "UF": uf, "Filial": String(m["FILIAL"] || "").trim().toUpperCase(), "Unidade": uni, "Especialidades": esp, "Profissional": prof, "STATUS TREINAMENTO": finalSt };
+            const dataTr = String(m["DATA TREINAMENTO"] || m["DATA FREQUENCIA"] || m["DATA FREQUÊNCIA"] || "").trim();
+
+            return {
+              "UF": uf,
+              "Filial": String(m["FILIAL"] || "").trim().toUpperCase(),
+              "Unidade": uni,
+              "Especialidades": esp,
+              "Profissional": prof,
+              "STATUS TREINAMENTO": finalSt,
+              "DATA TREINAMENTO": dataTr
+            };
           }).filter(Boolean);
 
           if (!records.length) { showToast("Nenhum registro válido encontrado.", "error"); return; }
@@ -715,18 +1435,16 @@
           const metaLabel = `Atualizado em ${nowStr} (${records.length} vínculos)`;
 
           showToast("Salvando no Supabase...", "info");
-          await saveDatasetToSupabase(records, metaLabel);
+          const saved = await saveDatasetToSupabase(records, metaLabel);
 
-          rawDataset = records;
+          baseDataset = saved;
+          mergeBaseWithFrequencies();
           document.getElementById("lastUpdatedText").textContent = metaLabel;
-          populateUFDropdown();
-          populateFilialDropdown();
-          populateUnidadeDropdown();
-          applyFilters();
+          refreshAllDropdownsAndView();
 
           document.getElementById("uploadFeedbackBox").classList.remove("hidden");
           document.getElementById("uploadFileName").textContent = file.name;
-          document.getElementById("uploadRecordCount").textContent = `${records.length} registros`;
+          document.getElementById("uploadRecordCount").textContent = `${saved.length} registros`;
           showToast("Atualizado online para todos!", "success");
         } catch (err) {
           console.error(err);
@@ -736,12 +1454,79 @@
       reader.readAsArrayBuffer(file);
     }
 
+    // =========================================================================
+    // 9. MODAIS DE DIVERGÊNCIAS, DIAGNÓSTICO & EXPORTAÇÃO EXCEL
+    // =========================================================================
+
+    function openUnmatchedModal() {
+      const tbody = document.getElementById("unmatchedTableBody");
+      const countEl = document.getElementById("unmatchedModalCount");
+      countEl.textContent = `${unmatchedFrequencies.length} ${unmatchedFrequencies.length === 1 ? "registro" : "registros"} sem correspondência`;
+
+      tbody.innerHTML = unmatchedFrequencies.map(item => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(item.nome)}</td>
+          <td class="py-3 px-4 text-slate-700">${escapeHtml(item.unidade)}</td>
+          <td class="py-3 px-4 text-slate-600 tabular-nums">${escapeHtml(item.crm)}</td>
+          <td class="py-3 px-4 text-slate-600">${escapeHtml(item.especialidade)}</td>
+          <td class="py-3 px-4 text-slate-700 tabular-nums">${escapeHtml(item.data)}</td>
+        </tr>
+      `).join("");
+
+      document.getElementById("unmatchedModal").classList.remove("hidden");
+    }
+
+    function closeUnmatchedModal() {
+      document.getElementById("unmatchedModal").classList.add("hidden");
+    }
+
+    function openErrorModal() {
+      document.getElementById("errorModalContent").textContent = lastSyncError || "Nenhum erro registrado.";
+      document.getElementById("errorModalTime").textContent = lastSyncErrorTime ? `Última ocorrência: ${lastSyncErrorTime}` : "—";
+      const link = document.getElementById("errorModalTestLink");
+      const testUrl = `${SUPABASE_FREQ_URL}?select=*&limit=5&apikey=${encodeURIComponent(SUPABASE_KEY)}`;
+      link.href = testUrl;
+      link.textContent = testUrl;
+      document.getElementById("errorModal").classList.remove("hidden");
+    }
+
+    function closeErrorModal() {
+      document.getElementById("errorModal").classList.add("hidden");
+    }
+
     function exportCurrentFilteredView() {
-      if (!filteredDataset.length) return;
-      const ws = XLSX.utils.json_to_sheet(filteredDataset);
+      if (!filteredDataset.length) {
+        showToast("Não há registros na visão atual para exportar.", "error");
+        return;
+      }
+      const rows = filteredDataset.map(r => ({
+        "UF": r.UF,
+        "Filial": r.Filial,
+        "Unidade": r.Unidade,
+        "Especialidades": r.Especialidades,
+        "Profissional": r.Profissional,
+        "STATUS TREINAMENTO": r["STATUS TREINAMENTO"],
+        "DATA TREINAMENTO": r["DATA TREINAMENTO"] || ""
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "ACOMPANHAMENTO");
       XLSX.writeFile(wb, "Acompanhamento_Protocolos_Filtrado.xlsx");
+    }
+
+    function exportUnmatchedToExcel() {
+      if (!unmatchedFrequencies.length) return;
+      const rows = unmatchedFrequencies.map(item => ({
+        "Nome (Forms)": item.nome,
+        "Unidade": item.unidade,
+        "CRM": item.crm,
+        "Especialidade": item.especialidade,
+        "Data da Frequência": item.data
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "DIVERGENCIAS");
+      XLSX.writeFile(wb, "Divergencias_Frequencia_Protocolos.xlsx");
     }
 
     function showToast(msg, type = "info") {
@@ -753,6 +1538,24 @@
       c.appendChild(t);
       setTimeout(() => t.remove(), 4000);
     }
+
+    // Fechamento de modais com ESC ou clique no fundo
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeAdminModal();
+        closeUnmatchedModal();
+        closeErrorModal();
+      }
+    });
+
+    ["adminModal", "unmatchedModal", "errorModal"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener("click", (e) => {
+          if (e.target === e.currentTarget) el.classList.add("hidden");
+        });
+      }
+    });
   </script>
 </body>
 </html>
